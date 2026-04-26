@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ポケモン図鑑</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      min-height: 100vh;
+      background: linear-gradient(135deg, #e8f5e9 0%, #e3f2fd 100%);
+      font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 40px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      font-weight: 900;
+      color: #c62828;
+      text-shadow: 2px 2px 0 #fff, 3px 3px 0 rgba(0,0,0,0.15);
+      letter-spacing: 0.05em;
+    }
+
+    header p {
+      color: #555;
+      font-size: 0.85rem;
+      margin-top: 4px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 24px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.13), 0 2px 8px rgba(0,0,0,0.08);
+      width: 100%;
+      max-width: 440px;
+      overflow: hidden;
+      transition: opacity 0.3s ease;
+    }
+
+    .card.loading {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    .card-header {
+      background: linear-gradient(160deg, #f5f5f5 60%, #e0e0e0 100%);
+      padding: 20px 24px 0;
+      text-align: center;
+      position: relative;
+    }
+
+    .pokemon-number {
+      font-size: 0.85rem;
+      color: #999;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+    }
+
+    .pokemon-image-wrap {
+      height: 200px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pokemon-image-wrap img {
+      max-height: 180px;
+      max-width: 180px;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 16px rgba(0,0,0,0.18));
+      transition: transform 0.4s cubic-bezier(.34,1.56,.64,1);
+    }
+
+    .pokemon-image-wrap img.pop {
+      animation: pop 0.4s cubic-bezier(.34,1.56,.64,1);
+    }
+
+    @keyframes pop {
+      from { transform: scale(0.5); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+
+    .card-body {
+      padding: 20px 24px 24px;
+    }
+
+    .name-row {
+      text-align: center;
+      margin-bottom: 14px;
+    }
+
+    .name-ja {
+      font-size: 2rem;
+      font-weight: 900;
+      color: #212121;
+      line-height: 1.1;
+    }
+
+    .name-en {
+      font-size: 0.9rem;
+      color: #888;
+      text-transform: capitalize;
+      margin-top: 2px;
+    }
+
+    .type-row {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .type-badge {
+      padding: 4px 14px;
+      border-radius: 99px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #fff;
+      text-shadow: 0 1px 2px rgba(0,0,0,0.25);
+      letter-spacing: 0.05em;
+    }
+
+    .section-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #bbb;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    /* ステータス */
+    .stats {
+      margin-bottom: 20px;
+    }
+
+    .stat-row {
+      display: grid;
+      grid-template-columns: 64px 36px 1fr;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 7px;
+    }
+
+    .stat-name {
+      font-size: 0.75rem;
+      color: #777;
+      text-align: right;
+    }
+
+    .stat-value {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #333;
+      text-align: right;
+    }
+
+    .stat-bar-bg {
+      height: 8px;
+      background: #eee;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .stat-bar {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.6s cubic-bezier(.22,1,.36,1);
+      background: linear-gradient(90deg, #66bb6a, #ffee58, #ef5350);
+      background-size: 255px 100%;
+    }
+
+    /* 情報グリッド */
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .info-box {
+      background: #f8f8f8;
+      border-radius: 12px;
+      padding: 10px 12px;
+    }
+
+    .info-label {
+      font-size: 0.7rem;
+      color: #aaa;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      margin-bottom: 4px;
+    }
+
+    .info-value {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #333;
+    }
+
+    /* 特性 */
+    .abilities {
+      margin-bottom: 20px;
+    }
+
+    .ability-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .ability-chip {
+      background: #f0f0f0;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.8rem;
+      color: #444;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .ability-chip.hidden {
+      background: #fff8e1;
+      color: #795548;
+    }
+
+    .ability-chip .hidden-icon {
+      font-size: 0.7rem;
+      background: #ffc107;
+      color: #fff;
+      border-radius: 4px;
+      padding: 1px 4px;
+      font-weight: 700;
+    }
+
+    /* フレーバーテキスト */
+    .flavor {
+      background: #f8f9fa;
+      border-left: 4px solid #e0e0e0;
+      border-radius: 0 10px 10px 0;
+      padding: 12px 14px;
+      font-size: 0.85rem;
+      color: #555;
+      line-height: 1.7;
+    }
+
+    /* ボタン */
+    .btn-wrap {
+      margin-top: 24px;
+    }
+
+    #nextBtn {
+      display: block;
+      width: 100%;
+      max-width: 440px;
+      padding: 16px;
+      background: #c62828;
+      color: #fff;
+      font-size: 1.05rem;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      border: none;
+      border-radius: 16px;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(198,40,40,0.35);
+      transition: transform 0.1s, box-shadow 0.1s, background 0.15s;
+    }
+
+    #nextBtn:hover {
+      background: #b71c1c;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(198,40,40,0.4);
+    }
+
+    #nextBtn:active {
+      transform: translateY(0);
+      box-shadow: 0 2px 8px rgba(198,40,40,0.3);
+    }
+
+    #nextBtn:disabled {
+      background: #ccc;
+      box-shadow: none;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* スケルトン（ローディング表示） */
+    .skeleton {
+      background: linear-gradient(90deg, #eee 25%, #f5f5f5 50%, #eee 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s infinite;
+      border-radius: 6px;
+    }
+
+    @keyframes shimmer {
+      from { background-position: 200% 0; }
+      to   { background-position: -200% 0; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>ポケモン図鑑</h1>
+  <p>ボタンを押してランダムなポケモンを表示</p>
+</header>
+
+<div class="card" id="card">
+  <div class="card-header">
+    <div class="pokemon-number" id="pokeNumber">#???</div>
+    <div class="pokemon-image-wrap">
+      <img id="pokeImage" src="" alt="ポケモン画像">
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="name-row">
+      <div class="name-ja" id="nameJa">―</div>
+      <div class="name-en" id="nameEn">―</div>
+    </div>
+    <div class="type-row" id="typeRow"></div>
+
+    <div class="stats">
+      <div class="section-title">基本ステータス</div>
+      <div id="statsContainer"></div>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-box">
+        <div class="info-label">HEIGHT</div>
+        <div class="info-value" id="infoHeight">―</div>
+      </div>
+      <div class="info-box">
+        <div class="info-label">WEIGHT</div>
+        <div class="info-value" id="infoWeight">―</div>
+      </div>
+    </div>
+
+    <div class="abilities">
+      <div class="section-title">特性</div>
+      <div class="ability-list" id="abilityList"></div>
+    </div>
+
+    <div class="flavor" id="flavorText">読み込み中...</div>
+  </div>
+</div>
+
+<div class="btn-wrap">
+  <button id="nextBtn" disabled>読み込み中...</button>
+</div>
+
+<script>
+  const TYPE_COLORS = {
+    normal: '#A8A77A', fire: '#EE8130', water: '#6390F0',
+    electric: '#F7D02C', grass: '#7AC74C', ice: '#96D9D6',
+    fighting: '#C22E28', poison: '#A33EA1', ground: '#E2BF65',
+    flying: '#A98FF3', psychic: '#F95587', bug: '#A6B91A',
+    rock: '#B6A136', ghost: '#735797', dragon: '#6F35FC',
+    dark: '#705746', steel: '#B7B7CE', fairy: '#D685AD'
+  };
+
+  const TYPE_JA = {
+    normal: 'ノーマル', fire: 'ほのお', water: 'みず',
+    electric: 'でんき', grass: 'くさ', ice: 'こおり',
+    fighting: 'かくとう', poison: 'どく', ground: 'じめん',
+    flying: 'ひこう', psychic: 'エスパー', bug: 'むし',
+    rock: 'いわ', ghost: 'ゴースト', dragon: 'ドラゴン',
+    dark: 'あく', steel: 'はがね', fairy: 'フェアリー'
+  };
+
+  const STAT_LABELS = {
+    hp: 'HP', attack: 'こうげき', defense: 'ぼうぎょ',
+    'special-attack': 'とくこう', 'special-defense': 'とくぼう', speed: 'すばやさ'
+  };
+
+  async function loadRandomPokemon() {
+    const card = document.getElementById('card');
+    const btn = document.getElementById('nextBtn');
+
+    card.classList.add('loading');
+    btn.disabled = true;
+    btn.textContent = '読み込み中...';
+
+    const id = Math.floor(Math.random() * 1010) + 1;
+
+    try {
+      const [pokeData, speciesData] = await Promise.all([
+        fetch(`https://pokeapi.co/api/v2/pokemon/${id}`).then(r => r.json()),
+        fetch(`https://pokeapi.co/api/v2/pokemon-species/${id}`).then(r => r.json())
+      ]);
+
+      renderPokemon(pokeData, speciesData);
+    } catch (e) {
+      document.getElementById('flavorText').textContent = 'データの取得に失敗しました。再度お試しください。';
+    } finally {
+      card.classList.remove('loading');
+      btn.disabled = false;
+      btn.textContent = 'つぎのポケモン ▶';
+    }
+  }
+
+  function renderPokemon(poke, species) {
+    // 番号
+    document.getElementById('pokeNumber').textContent =
+      '#' + String(poke.id).padStart(3, '0');
+
+    // 画像
+    const img = document.getElementById('pokeImage');
+    const artworkUrl = poke.sprites.other['official-artwork'].front_default;
+    img.classList.remove('pop');
+    img.src = artworkUrl || '';
+    img.alt = poke.name;
+    void img.offsetWidth; // reflow でアニメーションリセット
+    img.classList.add('pop');
+
+    // 日本語名
+    const jaName = species.names.find(n => n.language.name === 'ja');
+    document.getElementById('nameJa').textContent = jaName ? jaName.name : poke.name;
+    document.getElementById('nameEn').textContent = poke.name;
+
+    // タイプ
+    const typeRow = document.getElementById('typeRow');
+    typeRow.innerHTML = poke.types.map(t => {
+      const typeName = t.type.name;
+      const color = TYPE_COLORS[typeName] || '#999';
+      const label = TYPE_JA[typeName] || typeName;
+      return `<span class="type-badge" style="background:${color}">${label}</span>`;
+    }).join('');
+
+    // ステータス
+    const statsContainer = document.getElementById('statsContainer');
+    statsContainer.innerHTML = poke.stats.map(s => {
+      const name = s.stat.name;
+      const val = s.base_stat;
+      const pct = Math.min(100, Math.round((val / 255) * 100));
+      return `
+        <div class="stat-row">
+          <div class="stat-name">${STAT_LABELS[name] || name}</div>
+          <div class="stat-value">${val}</div>
+          <div class="stat-bar-bg">
+            <div class="stat-bar" style="width:${pct}%; background-position-x: -${255 - val}px"></div>
+          </div>
+        </div>`;
+    }).join('');
+
+    // 高さ・重さ
+    document.getElementById('infoHeight').textContent =
+      (poke.height / 10).toFixed(1) + ' m';
+    document.getElementById('infoWeight').textContent =
+      (poke.weight / 10).toFixed(1) + ' kg';
+
+    // 特性
+    const abilityList = document.getElementById('abilityList');
+    abilityList.innerHTML = poke.abilities.map(a => {
+      const isHidden = a.is_hidden;
+      return `
+        <span class="ability-chip${isHidden ? ' hidden' : ''}">
+          ${isHidden ? '<span class="hidden-icon">夢</span>' : ''}
+          ${a.ability.name}
+        </span>`;
+    }).join('');
+
+    // フレーバーテキスト（日本語・最新バージョン優先）
+    const jaFlavors = species.flavor_text_entries.filter(
+      f => f.language.name === 'ja'
+    );
+    const flavor = jaFlavors.length > 0 ? jaFlavors[jaFlavors.length - 1] : null;
+    document.getElementById('flavorText').textContent = flavor
+      ? flavor.flavor_text.replace(/\f/g, ' ')
+      : '説明文がありません。';
+  }
+
+  document.getElementById('nextBtn').addEventListener('click', loadRandomPokemon);
+
+  // 初期表示
+  loadRandomPokemon();
+</script>
+
+</body>
+</html>
